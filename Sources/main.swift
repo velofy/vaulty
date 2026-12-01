@@ -3,54 +3,6 @@ import Carbon
 import ApplicationServices
 import Foundation
 
-// MARK: - Settings
-
-struct Settings: Codable {
-    var password: String
-    var message: String
-    var dimOpacity: Double
-
-    static let `default` = Settings(
-        password: "anishisagentic",
-        message: "WIP, enter password to unlock",
-        dimOpacity: 0.28
-    )
-
-    func sanitized() -> Settings {
-        var s = self
-        if s.password.isEmpty { s.password = Settings.default.password }
-        s.message = s.message.trimmingCharacters(in: .whitespacesAndNewlines)
-        if s.message.isEmpty { s.message = Settings.default.message }
-        s.dimOpacity = min(0.85, max(0.05, s.dimOpacity))
-        return s
-    }
-}
-
-enum SettingsStore {
-    static var directory: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let dir = base.appendingPathComponent("com.anishfyi.vaulty", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir
-    }
-
-    static var fileURL: URL { directory.appendingPathComponent("settings.json") }
-
-    static func load() -> Settings {
-        guard let data = try? Data(contentsOf: fileURL),
-              let s = try? JSONDecoder().decode(Settings.self, from: data)
-        else { return .default }
-        return s.sanitized()
-    }
-
-    static func save(_ settings: Settings) {
-        let clean = settings.sanitized()
-        if let data = try? JSONEncoder().encode(clean) {
-            try? data.write(to: fileURL, options: .atomic)
-        }
-    }
-}
-
 // MARK: - Hotkey constants (⌘⇧L)
 
 private let kHotKeyCode: UInt32 = UInt32(kVK_ANSI_L)
@@ -170,9 +122,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lockWindows = NSScreen.screens.map { LockWindow(screen: $0, controller: self) }
         for w in lockWindows {
             w.orderFrontRegardless()
-            w.makeKey()
         }
-        lockWindows.first?.focusPasswordField()
+        let primary = lockWindows.first(where: { $0.screen == NSScreen.main }) ?? lockWindows.first
+        primary?.makeKey()
+        primary?.focusPasswordField()
         NSApp.activate(ignoringOtherApps: true)
 
         startFocusGuard()
@@ -299,17 +252,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if type == .keyDown || type == .keyUp {
             let flags = event.flags
             let keycode = event.getIntegerValueField(.keyboardEventKeycode)
-            let cmd = flags.contains(.maskCommand)
-            let ctrl = flags.contains(.maskControl)
-            let opt = flags.contains(.maskAlternate)
-
-            if cmd && (keycode == 48 || keycode == 50 || keycode == 49
-                || keycode == 12 || keycode == 13 || keycode == 4) {
+            if shouldBlockKeyEvent(flags: flags, keyCode: keycode) {
                 return nil
             }
-            if ctrl && (keycode == 126 || keycode == 125) { return nil }
-            if cmd && opt && keycode == 53 { return nil }
-            if keycode == 53 { return nil }
             return Unmanaged.passUnretained(event)
         }
 
@@ -432,7 +377,7 @@ final class ControlPanelController: NSObject, NSWindowDelegate {
         saveBtn.title = "Save"
         saveBtn.bezelStyle = .rounded
         saveBtn.target = self
-        saveBtn.action = #selector(save)
+        saveBtn.action = #selector(saveClicked)
         root.addSubview(saveBtn)
 
         let lockBtn = NSButton(frame: NSRect(x: 180, y: y - 32, width: 140, height: 32))
@@ -494,47 +439,39 @@ final class ControlPanelController: NSObject, NSWindowDelegate {
         dimLabel.stringValue = "\(Int(dimSlider.doubleValue * 100))%"
     }
 
-    @objc private func save() {
-        guard let app else { return }
-        var s = app.settings
+    @objc private func saveClicked() {
+        _ = save()
+    }
 
-        let msg = messageField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !msg.isEmpty { s.message = msg }
-        s.dimOpacity = dimSlider.doubleValue
-
-        let current = currentPassField.stringValue
-        let newPass = newPassField.stringValue
-        let confirm = confirmPassField.stringValue
-
-        if !newPass.isEmpty || !confirm.isEmpty || !current.isEmpty {
-            if current != app.settings.password {
-                statusLabel.textColor = .systemRed
-                statusLabel.stringValue = "Current password is wrong"
-                return
-            }
-            if newPass.isEmpty {
-                statusLabel.textColor = .systemRed
-                statusLabel.stringValue = "Enter a new password"
-                return
-            }
-            if newPass != confirm {
-                statusLabel.textColor = .systemRed
-                statusLabel.stringValue = "New passwords do not match"
-                return
-            }
-            s.password = newPass
+    @discardableResult
+    private func save() -> Bool {
+        guard let app else { return false }
+        let result = validateControlPanelSave(
+            currentSettings: app.settings,
+            message: messageField.stringValue,
+            dimOpacity: dimSlider.doubleValue,
+            currentPasswordInput: currentPassField.stringValue,
+            newPasswordInput: newPassField.stringValue,
+            confirmPasswordInput: confirmPassField.stringValue
+        )
+        switch result {
+        case .error(let msg):
+            statusLabel.textColor = .systemRed
+            statusLabel.stringValue = msg
+            return false
+        case .valid(let updated):
+            app.updateSettings(updated)
+            currentPassField.stringValue = ""
+            newPassField.stringValue = ""
+            confirmPassField.stringValue = ""
+            statusLabel.textColor = .systemGreen
+            statusLabel.stringValue = "Saved"
+            return true
         }
-
-        app.updateSettings(s)
-        currentPassField.stringValue = ""
-        newPassField.stringValue = ""
-        confirmPassField.stringValue = ""
-        statusLabel.textColor = .systemGreen
-        statusLabel.stringValue = "Saved"
     }
 
     @objc private func lockNow() {
-        save()
+        guard save() else { return }
         app?.lock()
     }
 
@@ -612,9 +549,10 @@ final class LockWindow: NSPanel {
 
         let cardW: CGFloat = 400
         let cardH: CGFloat = 220
+        let initialOrigin = centeredCardOrigin(containerSize: frame.size, cardSize: CGSize(width: cardW, height: cardH))
         cardView = LockCardView(frame: NSRect(
-            x: (frame.width - cardW) / 2,
-            y: (frame.height - cardH) / 2,
+            x: initialOrigin.x,
+            y: initialOrigin.y,
             width: cardW,
             height: cardH
         ))
@@ -697,7 +635,8 @@ final class LockWindow: NSPanel {
         if controller?.tryUnlock(with: entered) == true { return }
         hintLabel.stringValue = "Wrong password"
         passwordField.stringValue = ""
-        let origin = cardView.frame.origin
+        let containerSize = contentView?.bounds.size ?? frame.size
+        let origin = centeredCardOrigin(containerSize: containerSize, cardSize: cardView.frame.size)
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.05
             cardView.animator().setFrameOrigin(NSPoint(x: origin.x - 8, y: origin.y))

@@ -3,7 +3,8 @@ VERSION  ?= 1.0.0
 APP_DIR  := build/$(APP_NAME).app
 BIN_DIR  := $(APP_DIR)/Contents/MacOS
 RES_DIR  := $(APP_DIR)/Contents/Resources
-SRC      := Sources/main.swift
+SRC      := Sources/VaultyCore.swift Sources/main.swift
+TEST_BIN := build/VaultyTests
 INSTALL  := $(HOME)/Applications/$(APP_NAME).app
 DIST     := dist
 ZIP      := $(DIST)/$(APP_NAME)-$(VERSION)-macos.zip
@@ -20,7 +21,7 @@ else
   CODESIGN_TS := --timestamp
 endif
 
-.PHONY: all clean install run package sign notarize
+.PHONY: all clean install run package sign notarize test
 
 all: sign
 
@@ -54,6 +55,12 @@ else
 	cd build && zip -r -y "../$(ZIP)" "$(APP_NAME).app"
 	@shasum -a 256 "$(ZIP)"
 endif
+
+test: Sources/VaultyCore.swift Tests/VaultyTests.swift
+	mkdir -p build
+	swiftc -framework CoreGraphics -framework Foundation \
+		-o "$(TEST_BIN)" Sources/VaultyCore.swift Tests/VaultyTests.swift
+	"$(TEST_BIN)"
 
 clean:
 	rm -rf build dist
