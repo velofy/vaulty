@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://velofy.co/vaulty/"><picture>
+  <a href="https://github.com/velofy/vaulty/tree/main/docs"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/velofy/vaulty/main/docs/assets/tile-dark.svg">
     <img alt="Vaulty" src="https://raw.githubusercontent.com/velofy/vaulty/main/docs/assets/tile-light.svg" width="360">
   </picture></a>
@@ -12,9 +12,9 @@ A transparent work-in-progress screen lock for macOS. Password to unlock. Your t
 [![Release](https://img.shields.io/github/v/release/velofy/vaulty)](https://github.com/velofy/vaulty/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/velofy/vaulty)](LICENSE)
 
-**Docs: https://velofy.co/vaulty/**
+**Docs: https://github.com/velofy/vaulty/tree/main/docs**
 
-> Vaulty is an overlay window, not a macOS system lock. It stores its password in plain text and is meant to stop casual interference, not a determined attacker. Read the [limitations](https://velofy.co/vaulty/limitations/).
+> Vaulty is an overlay window, not a macOS system lock. It stores its password in plain text and is meant to stop casual interference, not a determined attacker. Read the [limitations](docs/limitations.md).
 
 ## Install
 
@@ -26,7 +26,7 @@ The build is not notarized (that needs a paid Apple Developer account), so on fi
 xattr -dr com.apple.quarantine ~/Applications/Vaulty.app
 ```
 
-Grant **Accessibility** when prompted, so Vaulty can block Cmd+Tab and other shortcuts while locked. Details: [Installation](https://velofy.co/vaulty/installation/).
+Grant **Accessibility** when prompted, so Vaulty can block Cmd+Tab and other shortcuts while locked. Details: [Installation](docs/installation.md).
 
 Build from source:
 
@@ -60,14 +60,14 @@ Settings are stored at `~/Library/Application Support/com.anishfyi.vaulty/settin
 
 ## Documentation
 
-- [Overview](https://velofy.co/vaulty/)
-- [Installation](https://velofy.co/vaulty/installation/)
-- [First run and permissions](https://velofy.co/vaulty/first-run/)
-- [Using Vaulty](https://velofy.co/vaulty/using-vaulty/)
-- [How the lock works](https://velofy.co/vaulty/how-it-works/)
-- [Limitations and security notes](https://velofy.co/vaulty/limitations/)
-- [Troubleshooting](https://velofy.co/vaulty/troubleshooting/)
-- [Changelog](https://velofy.co/vaulty/changelog/)
+- [Overview](docs/README.md)
+- [Installation](docs/installation.md)
+- [First run and permissions](docs/first-run.md)
+- [Using Vaulty](docs/using-vaulty.md)
+- [How the lock works](docs/how-it-works.md)
+- [Limitations and security notes](docs/limitations.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [Changelog](docs/changelog.md)
 
 ## Contributing
 
