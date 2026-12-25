@@ -85,3 +85,5 @@ git push origin vX.Y.Z
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+Made by [Velofy](https://velofy.co/). Co-founder: [Anish Kr Singh](https://anishfyi.com/).
